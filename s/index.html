@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="sr-Latn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Sastanko – zapisnik sastanka</title>
+<link rel="stylesheet" href="../style.css">
+<style>
+  .card { border: 1px solid var(--line); border-radius: 16px; padding: 18px 20px; margin: 16px 0; }
+  .card h2 { margin: 0 0 10px; font-size: 17px; color: var(--accent); }
+  .card ul { margin: 0; padding-left: 20px; }
+  .task { margin: 0 0 10px; }
+  .chip { display: inline-block; font-size: 13px; color: var(--muted); border: 1px solid var(--line); border-radius: 99px; padding: 1px 10px; margin: 4px 6px 0 0; }
+  .seg { margin: 0 0 14px; }
+  .who { font-size: 13px; font-weight: 600; color: var(--accent); }
+  .t { font-size: 12px; color: var(--muted); margin-left: 6px; font-variant-numeric: tabular-nums; }
+  .cta { display: flex; align-items: center; gap: 14px; border-radius: 16px; padding: 16px 18px; margin-top: 40px; background: linear-gradient(135deg, #fd8659, #d63426); color: #fff; text-decoration: none; }
+  .cta strong { display: block; font-size: 17px; }
+  .cta span { font-size: 14px; opacity: .9; }
+  #state { color: var(--muted); }
+</style>
+</head>
+<body>
+<main>
+<header>
+  <a class="brand" href="../index.html">Sastanko<span>.</span></a>
+</header>
+<p id="state">…</p>
+<article id="meeting" hidden></article>
+<a class="cta" id="cta" href="../app/?c=share">
+  <div><strong id="ctaTitle"></strong><span id="ctaText"></span></div>
+</a>
+<footer>© 2026 DMT DEMILEKS D.O.O. · <a href="../privacy.html" id="privacy"></a></footer>
+</main>
+<script>
+(function () {
+  var API = "https://ptitxonlkxjctngymaby.supabase.co/functions/v1/shared?t=";
+  var local = /^(sr|hr|bs|sh|cnr)/i.test(navigator.language || "");
+  var L = local ? {
+    loading: "Učitavam zapisnik…", missing: "Ovaj link više ne važi ili ga je vlasnik ugasio.",
+    with: "Sastanak sa", overview: "Pregled", points: "Ključne tačke", decisions: "Odluke", tasks: "Zadaci",
+    transcript: "Transkript", speaker: "Govornik", owner: "Organizator", min: "min",
+    ctaTitle: "Napravljeno u Sastanku", ctaText: "Snimi sastanak na iPhone-u ili Apple Watch-u i dobij ovakav zapisnik. Preuzmi besplatno.",
+    privacy: "Privatnost", privacyUrl: "../privacy.html", locale: "sr-Latn-RS"
+  } : {
+    loading: "Loading the meeting notes…", missing: "This link has expired or was turned off by its owner.",
+    with: "Meeting with", overview: "Overview", points: "Key points", decisions: "Decisions", tasks: "Action items",
+    transcript: "Transcript", speaker: "Speaker", owner: "Organizer", min: "min",
+    ctaTitle: "Made with Sastanko", ctaText: "Record a meeting on iPhone or Apple Watch and get notes like these. Free to try.",
+    privacy: "Privacy", privacyUrl: "../privacy-en.html", locale: "en-GB"
+  };
+  document.documentElement.lang = local ? "sr-Latn" : "en";
+  document.getElementById("ctaTitle").textContent = L.ctaTitle;
+  document.getElementById("ctaText").textContent = L.ctaText;
+  var privacy = document.getElementById("privacy");
+  privacy.textContent = L.privacy; privacy.href = L.privacyUrl;
+  var state = document.getElementById("state");
+  state.textContent = L.loading;
+
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  function list(items) {
+    var ul = el("ul");
+    items.forEach(function (i) { ul.appendChild(el("li", null, i)); });
+    return ul;
+  }
+  function card(title, body) {
+    var c = el("section", "card");
+    c.appendChild(el("h2", null, title));
+    c.appendChild(body);
+    return c;
+  }
+  function clock(s) {
+    var h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), sec = s % 60;
+    var mm = (m < 10 ? "0" : "") + m, ss = (sec < 10 ? "0" : "") + sec;
+    return h ? h + ":" + mm + ":" + ss : mm + ":" + ss;
+  }
+
+  var token = new URLSearchParams(location.search).get("t") || "";
+  if (!/^[A-Za-z0-9_-]{20,40}$/.test(token)) { state.textContent = L.missing; return; }
+
+  fetch(API + encodeURIComponent(token)).then(function (r) {
+    if (!r.ok) throw new Error("missing");
+    return r.json();
+  }).then(function (m) {
+    var a = document.getElementById("meeting");
+    var s = m.summary || {};
+    document.title = (m.title || "Sastanko") + " – Sastanko";
+    a.appendChild(el("h1", null, m.title || ""));
+    var date = new Date(m.created_at).toLocaleString(L.locale, { dateStyle: "long", timeStyle: "short" });
+    a.appendChild(el("p", "meta", date + " · " + Math.max(1, Math.round((m.duration_sec || 0) / 60)) + " " + L.min));
+    if (m.participants && m.participants.length) a.appendChild(card(L.with, el("p", null, m.participants.join(", "))));
+    if (s.overview) a.appendChild(card(L.overview, el("p", null, s.overview)));
+    if (s.key_points && s.key_points.length) a.appendChild(card(L.points, list(s.key_points)));
+    if (s.decisions && s.decisions.length) a.appendChild(card(L.decisions, list(s.decisions)));
+    if (s.action_items && s.action_items.length) {
+      var box = el("div");
+      s.action_items.forEach(function (t) {
+        var p = el("div", "task");
+        p.appendChild(el("div", null, "☐ " + t.task));
+        if (t.owner) p.appendChild(el("span", "chip", t.owner));
+        if (t.due) p.appendChild(el("span", "chip", t.due));
+        box.appendChild(p);
+      });
+      a.appendChild(card(L.tasks, box));
+    }
+    if (m.transcript && m.transcript.length) {
+      var tr = el("div");
+      m.transcript.forEach(function (seg) {
+        var who = (m.speakers || {})[String(seg.speaker)] || {};
+        var name = who.owner ? L.owner : (who.name || (L.speaker + " " + (seg.speaker + 1)));
+        var d = el("div", "seg");
+        var head = el("div");
+        head.appendChild(el("span", "who", name));
+        head.appendChild(el("span", "t", clock(seg.start)));
+        d.appendChild(head);
+        d.appendChild(el("div", null, seg.text));
+        tr.appendChild(d);
+      });
+      a.appendChild(card(L.transcript, tr));
+    }
+    state.hidden = true;
+    a.hidden = false;
+  }).catch(function () {
+    state.textContent = L.missing;
+  });
+})();
+</script>
+</body>
+</html>

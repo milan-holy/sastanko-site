@@ -12,6 +12,8 @@
     var c = new URLSearchParams(location.search).get("c") || "web";
     if (!/^[a-z0-9_]{1,40}$/.test(c)) c = "web";
     var url = "https://apps.apple.com/app/apple-store/id6841858331?pt=129699400&ct=" + c + "&mt=8";
+    // Serbia and region ads (meta_rs, meta_rs_followup, ...) open the Serbian custom product page.
+    if (c.indexOf("meta_rs") === 0) url += "&ppid=2f9effc1-29a0-4b61-9564-8ce8df98985f";
     window.__store = url;
     if (/iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent) && !/FBAN_BOT|facebookexternalhit/.test(navigator.userAgent)) {
       location.replace(url);

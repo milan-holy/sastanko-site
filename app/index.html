@@ -15,8 +15,15 @@
     // Serbia and region ads (meta_rs, meta_rs_followup, ...) open the Serbian custom product page.
     if (c.indexOf("meta_rs") === 0) url += "&ppid=2f9effc1-29a0-4b61-9564-8ce8df98985f";
     window.__store = url;
-    if (/iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent) && !/FBAN_BOT|facebookexternalhit/.test(navigator.userAgent)) {
+    // Android goes to Google Play; the campaign travels in the install referrer (Play Console acquisition reports).
+    var play = "https://play.google.com/store/apps/details?id=com.demileks.sastanko&referrer=" +
+      encodeURIComponent("utm_source=" + (c.indexOf("meta") === 0 ? "meta" : "web") + "&utm_campaign=" + c);
+    window.__play = play;
+    var bot = /FBAN_BOT|facebookexternalhit/.test(navigator.userAgent);
+    if (/iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent) && !bot) {
       location.replace(url);
+    } else if (/Android/i.test(navigator.userAgent) && !bot) {
+      location.replace(play);
     }
   })();
 </script>
@@ -35,13 +42,7 @@
 </section>
 <section id="android" hidden>
   <h2 id="aTitle">Using Android?</h2>
-  <p id="aText">Sastanko is on iPhone and Apple Watch for now. Leave your email and we'll let you know when the Android app is ready.</p>
-  <form id="aForm">
-    <input id="aEmail" type="email" required placeholder="you@company.com" autocomplete="email"
-      style="font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:10px;width:min(100%,320px);background:var(--bg);color:var(--text)">
-    <button type="submit" id="aBtn" style="font:inherit;font-weight:600;padding:10px 16px;border:0;border-radius:10px;background:var(--accent);color:#fff;margin-top:8px">Notify me</button>
-  </form>
-  <p id="aDone" hidden></p>
+  <p><a id="play" href="https://play.google.com/store/apps/details?id=com.demileks.sastanko"><strong id="aBtn">Get it on Google Play →</strong></a></p>
 </section>
 <footer>© 2026 DMT DEMILEKS D.O.O. · <a href="../privacy-en.html">Privacy</a> · <a href="../terms-en.html">Terms</a> · <a href="mailto:support@sastanko.com">support@sastanko.com</a></footer>
 </main>
@@ -49,31 +50,12 @@
 document.getElementById("store").href = window.__store;
 (function () {
   if (!/Android/i.test(navigator.userAgent)) return;
-  var local = /^(sr|hr|bs|sh|cnr)/i.test(navigator.language || "");
-  var box = document.getElementById("android");
-  box.hidden = false;
-  if (local) {
+  document.getElementById("android").hidden = false;
+  document.getElementById("play").href = window.__play;
+  if (/^(sr|hr|bs|sh|cnr)/i.test(navigator.language || "")) {
     document.getElementById("aTitle").textContent = "Imaš Android?";
-    document.getElementById("aText").textContent = "Sastanko je za sada na iPhone-u i Apple Watch-u. Ostavi mejl i javićemo ti kad Android verzija bude spremna.";
-    document.getElementById("aBtn").textContent = "Javi mi";
-    document.getElementById("aEmail").placeholder = "ime@firma.rs";
+    document.getElementById("aBtn").textContent = "Preuzmi na Google Play-u →";
   }
-  document.getElementById("aForm").addEventListener("submit", function (e) {
-    e.preventDefault();
-    var email = document.getElementById("aEmail").value.trim();
-    var c = new URLSearchParams(location.search).get("c") || "web";
-    fetch("https://ptitxonlkxjctngymaby.supabase.co/functions/v1/waitlist", {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: email, language: navigator.language || "", source: c })
-    }).then(function (r) {
-      var done = document.getElementById("aDone");
-      done.hidden = false;
-      done.textContent = r.ok
-        ? (local ? "Hvala! Javićemo ti se." : "Thanks! We'll let you know.")
-        : (local ? "Mejl nije sačuvan, proveri adresu." : "Couldn't save that email, please check it.");
-      if (r.ok) document.getElementById("aForm").hidden = true;
-    });
-  });
 })();
 </script>
 </body>
